@@ -1,0 +1,186 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['en', 'te', 'hi'];
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list &&
+             listVal.size() <= maxItems &&
+             (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidLanguage(data.preferredLanguage) &&
+             data.saveChatHistory is bool &&
+             data.largeTextEnabled is bool &&
+             data.speechSlowMode is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidContact(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.relationship is string && data.relationship.size() >= 1 && data.relationship.size() <= 40 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 3 && data.phoneNumber.size() <= 20 &&
+             data.phoneNumber.matches('^[0-9+\\-() ]+$') &&
+             data.category is string && data.category in ['FAMILY', 'TRUSTED', 'DOCTOR'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.role is string && data.role in ['user', 'model'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 4000 &&
+             isValidLanguage(data.language) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    function isValidScamCheck(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.inputType is string && data.inputType in ['MESSAGE', 'CALL'] &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+             data.riskLevel is string && data.riskLevel in ['LOW', 'MEDIUM', 'HIGH'] &&
+             isValidStringList(data.indicators, 10) &&
+             data.explanation is string && data.explanation.size() >= 1 && data.explanation.size() <= 1000 &&
+             isValidStringList(data.safetySteps, 10) &&
+             isValidLanguage(data.language) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPreferences(incoming(), userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'preferredLanguage', 'saveChatHistory',
+                         'largeTextEnabled', 'speechSlowMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'preferredLanguage', 'saveChatHistory',
+                         'largeTextEnabled', 'speechSlowMode', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPreferences(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'preferredLanguage', 'saveChatHistory',
+                         'largeTextEnabled', 'speechSlowMode', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /contacts/{contactId} {
+        allow get: if isOwner(userId) && isValidId(contactId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(contactId) &&
+                         isValidContact(incoming(), userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'relationship', 'phoneNumber',
+                           'category', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'relationship', 'phoneNumber',
+                           'category', 'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(contactId) &&
+                         isValidContact(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'relationship', 'phoneNumber', 'category', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(contactId);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming(), userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'role', 'text', 'language', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'role', 'text', 'language', 'createdAt'
+                         ]);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      match /scam_checks/{checkId} {
+        allow get: if isOwner(userId) && isValidId(checkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(checkId) &&
+                         isValidScamCheck(incoming(), userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'inputType', 'summary', 'riskLevel',
+                           'indicators', 'explanation', 'safetySteps', 'language', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'inputType', 'summary', 'riskLevel',
+                           'indicators', 'explanation', 'safetySteps', 'language', 'createdAt'
+                         ]);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(checkId);
+      }
+    }
+  }
+}

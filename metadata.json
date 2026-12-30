@@ -1,0 +1,6 @@
+{
+  "name": "Tech Saathi",
+  "description": "Your Friendly Digital Companion: an AI-powered multilingual voice assistant, scam detector, and emergency SOS helper designed for seniors.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

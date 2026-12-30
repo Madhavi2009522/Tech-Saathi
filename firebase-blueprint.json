@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Accessibility, language, and consent settings for a Tech Saathi user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "te", "hi"],
+          "description": "Selected UI and assistant language code."
+        },
+        "saveChatHistory": {
+          "type": "boolean",
+          "description": "Explicit user consent to save conversation messages."
+        },
+        "largeTextEnabled": {
+          "type": "boolean",
+          "description": "Whether extra-large elderly-friendly text scaling is enabled."
+        },
+        "speechSlowMode": {
+          "type": "boolean",
+          "description": "Whether slower Text-to-Speech rate is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "preferredLanguage",
+        "saveChatHistory",
+        "largeTextEnabled",
+        "speechSlowMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrustedContact": {
+      "title": "TrustedContact",
+      "description": "Emergency contact saved by the user for SOS dialing confirmation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Contact display name."
+        },
+        "relationship": {
+          "type": "string",
+          "description": "Relationship label such as Daughter, Son, Doctor, or Neighbor."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Phone number opened in the system dialer after confirmation."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["FAMILY", "TRUSTED", "DOCTOR"],
+          "description": "Emergency contact grouping."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "relationship",
+        "phoneNumber",
+        "category",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessageRecord": {
+      "title": "ChatMessageRecord",
+      "description": "Conversation message stored only with explicit user consent.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "Speaker role."
+        },
+        "text": {
+          "type": "string",
+          "description": "Conversation message text."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "te", "hi"],
+          "description": "Language code for the message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "role",
+        "text",
+        "language",
+        "createdAt"
+      ]
+    },
+    "ScamCheckRecord": {
+      "title": "ScamCheckRecord",
+      "description": "Scam awareness check result without sensitive financial credentials.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "inputType": {
+          "type": "string",
+          "enum": ["MESSAGE", "CALL"],
+          "description": "Whether the check was for a suspicious message or phone call."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short safe summary of the checked item."
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["LOW", "MEDIUM", "HIGH"],
+          "description": "Assessed scam risk level."
+        },
+        "indicators": {
+          "type": "array",
+          "description": "Detected warning signs."
+        },
+        "explanation": {
+          "type": "string",
+          "description": "Simple senior-friendly explanation."
+        },
+        "safetySteps": {
+          "type": "array",
+          "description": "Recommended safety steps."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "te", "hi"],
+          "description": "Language code for the analysis."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "inputType",
+        "summary",
+        "riskLevel",
+        "indicators",
+        "explanation",
+        "safetySteps",
+        "language",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Per-user language, accessibility, and history consent preferences."
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/TrustedContact" },
+      "description": "User's private trusted emergency contacts."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageRecord" },
+      "description": "User's saved assistant conversation messages (consent-gated)."
+    },
+    "/users/{userId}/scam_checks/{checkId}": {
+      "schema": { "$ref": "#/entities/ScamCheckRecord" },
+      "description": "User's past scam-check summaries without sensitive credentials."
+    }
+  }
+}
